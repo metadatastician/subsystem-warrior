@@ -5,7 +5,7 @@
 
 [cols="1,4"]
 |===
-| Status | waiting: E1-L starts when the toolshed publishes its first image (P10). PR cut: P12
+| Status | in progress: E1-L's toolchain-free base parts are built (see "As built"). Fixtures still wait for the toolshed's first image (P10). PR cut: P12
 | Depends on | E1-L: the toolshed's first pinned image (P10, U10). E1-W: E6 (a Windows runner to build on)
 | Feeds | E1-L → E2, E3, E4; E1-W → E5; both → M1 exit gate
 | Parts | *E1-L*: every Linux-built fixture. *E1-W*: the Windows-only scenarios (`C-HOST-COMPRESSED`, `R-ORPHAN-DISK`), built and state-checked by E1's own scenario builder on E6's runner. E1 is green only when both parts are. Splitting it removes an E1↔E5 cycle: E5 never builds fixtures.
@@ -247,6 +247,78 @@ must come from e2fsprogs' release notes and be cited, not taken from memory.
 A pinned fault-fixture factory is likely useful for later backends and for
 `zig-vhdx` / `zig-ext4-ro`, if those become standalone packages. Keep the
 generator free of WSL-specific code, except the `K-*` and `R-*` cases.
+
+== As built: the toolchain-free base (2026-11-30)
+
+The toolshed (U10) did not exist on 2026-11-30 (bofj-kitt at `9c1c5d8`). The
+owner chose to build the parts that do not depend on it first, keeping P10.
+No fixture is built yet.
+
+* *Files* (`tests/fixtures/wsl/`):
+** `gen/` is the Zig 0.16.0 generator (`vhdx-gen`). `uuid8.zig` holds the
+   ADR-008 profile C ids. `vhdx.zig` holds the normaliser, the checksums and
+   the field map. `main.zig` is the CLI: `uuid`, `normalise`, `verify`,
+   `diff`.
+** `payload.json` and `payload.js` are the payload spec and its
+   materialiser.
+** `check-clean.sh` is the X-CLEAN oracle.
+** `step1.sh` runs step 1.
+** Tests: `payload_test.sh`, plus the Zig unit tests.
+** Workflow: `.github/workflows/m0-e1l-base.yml`.
+* *Profile C vectors.* The generator's test vectors come from the estate's
+  reference generator (`standards` `scripts/uuid-v8.js` at `b598ae8`). The
+  `X-CLEAN` vector also matches the UUID E6 derived in bash.
+* *Normaliser layout.* The layout follows [MS-VHDX] and qemu's
+  `block/vhdx.{h,c}` at `4d147a8`, the producer of every image. The [MS-VHDX]
+  GUID constants carry the ADR-008 external-constant pragma.
+* *Random fields found.*
+** qemu draws the header *SequenceNumber* with `g_random_int()`, beside
+   FileWriteGuid, DataWriteGuid and Page83Data.
+** Step 1, run locally on 2026-11-30 with qemu 8.2.2 and e2fsprogs 1.47.0,
+   found one more: the log region. Both headers had a zero LogGuid, so no
+   log was active. Even so, `qemu-img convert` left six stale `loge`
+   entries, each carrying a random session LogGuid and its checksum.
+** No differing byte fell outside a known field.
+* *Departure: the normaliser zeroes the inactive log region.* It does not
+  rewrite each stale entry's GUID. A zero LogGuid means no replay log is
+  present ([MS-VHDX]; qemu `vhdx_parse_log`), so the entries carry nothing
+  a reader may use. As a result, "no active log" always means "an all-zero
+  log region".
+* *Sequence numbers* become 1 (the older header) and 2 (the current one), so
+  the current header stays current.
+* *Finding: ext4 determinism needs e2fsprogs 1.47.1 or later.*
+** Before 1.47.1, `mke2fs -d` copies each file's host ctime. The fix is
+   `clamped_time()` in `misc/create_inode.c`: absent at v1.47.0, present
+   at v1.47.1.
+** Observed on 1.47.0: two materialisations of the same payload gave raw
+   images that differed in 2545 bytes. `/etc/wsl.conf` had the same pinned
+   mtime in both, but ctimes a second apart.
+** `mke2fs -d` also copies each file's uid and gid, so the ext4 step must
+   run as uid 0.
+** Both points are added to U10. `step1.sh` gate G1 tests the prediction
+   on whatever e2fsprogs it finds.
+* *Payload.*
+** `payload.json` declares the tree, with content
+   SHA-256(seed ":" path ":" k) in 32-byte blocks. The rule is reproducible
+   with coreutils alone, and `payload_test.sh` does so.
+** The tree has tiny, one-extent, 3 MiB contiguous, three-run and six-run
+   sparse files, a valid `wsl.conf`, and 500 empty files with 100-byte
+   names for the htree.
+** `payload.js` sets modes and times explicitly, and leaves holes as holes.
+* *Tested locally (2026-11-30):*
+** `payload_test.sh`, 20 checks, under node and bun. Two mutations (a
+   disabled mode check, a changed content rule) were each caught.
+** `check-clean.sh`: a clean image passes. A wrong UUID, a wrong size, a
+   broken superblock checksum and both headers torn each fail.
+** `step1.sh`, all five gates, with a scratch JS stand-in for `vhdx-gen`
+   that follows the same rules. The normalised conversions were
+   byte-identical, `qemu-img check` was clean, the extracted raw image
+   equalled the source, and `e2fsck -fn` exited 0.
+* *Not tested locally:* the Zig code. A local Zig install was refused in this
+  session, so its first build and test is `m0-e1l-base.yml`'s run.
+* *Not built yet:* the fault catalogue (`src/errors/faults.json`), the
+  manifests, `just fixtures` and `just fixtures-check`, and every fault.
+  They follow per layer (P12), on the toolshed's image.
 
 == Receipt
 

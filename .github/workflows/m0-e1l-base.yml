@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+#
+# M0 experiment E1-L, base parts that do not wait for the toolshed
+# (docs/plan/m0/E1-fixtures.adoc; owner choice 2026-11-30: toolchain-free
+# parts first, ruling P10 kept).
+#
+#   * the generator's unit tests (Zig 0.16.0, as pinned in mise.lock);
+#   * the payload materialiser's tests;
+#   * step 1 on this runner's stock qemu-img and e2fsprogs: the random-field
+#     diff, the normaliser, and the X-CLEAN oracle (tests/fixtures/wsl/step1.sh).
+#
+# Step 1 here observes the stock runner's tools. It does not build fixtures:
+# those wait for the toolshed's pinned image (P10, U10).
+name: M0 E1-L base
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/m0-e1l-base.yml"
+      - "tests/fixtures/wsl/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m0-e1l-base-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base:
+    name: E1-L base (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Zig 0.16.0 (sha256-pinned, matching mise.lock)
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz \
+            --output "$RUNNER_TEMP/zig.tar.xz"
+          echo "70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00  $RUNNER_TEMP/zig.tar.xz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+
+      - name: Generator unit tests
+        working-directory: tests/fixtures/wsl/gen
+        run: zig build test --summary all
+
+      - name: Build vhdx-gen
+        working-directory: tests/fixtures/wsl/gen
+        run: zig build -Doptimize=ReleaseSafe --prefix "$RUNNER_TEMP/vhdx-gen"
+
+      - name: Payload tests
+        run: bash tests/fixtures/wsl/payload_test.sh node
+
+      - name: Install qemu-utils
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-utils e2fsprogs
+
+      - name: Step 1 (stock toolchain)
+        run: |
+          set -euo pipefail
+          rc=0
+          bash tests/fixtures/wsl/step1.sh "$RUNNER_TEMP/vhdx-gen/bin/vhdx-gen" "$RUNNER_TEMP/step1" || rc=$?
+          {
+            echo "## E1-L step 1 (stock runner tools, not the P10 pin)"
+            echo ""
+            echo '```json'
+            cat "$RUNNER_TEMP/step1/step1.json" 2>/dev/null || echo "no receipt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload the step 1 receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e1l-step1
+          path: ${{ runner.temp }}/step1
+          if-no-files-found: warn
+          retention-days: 30

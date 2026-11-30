@@ -204,6 +204,12 @@ No image exists yet.
   (`qemu-img`), rhash and Zig at the `build/channels.scm` pin. It would also
   carry a second, older e2fsprogs from an older channel, as E1's
   `F-FEATURE-SKEW` oracle.
+. *The fixture e2fsprogs must be 1.47.1 or later* (found 2026-11-30, card E1
+  "As built"). Before 1.47.1, `mke2fs -d` copies each file's host ctime, so
+  two builds of one payload differ. 1.47.1 clamps copied times to
+  `E2FSPROGS_FAKE_TIME`: `clamped_time()` in `misc/create_inode.c` is absent
+  at tag v1.47.0 and present at v1.47.1. The image must also run the ext4
+  step as uid 0, because `mke2fs -d` copies owners in every version.
 
 *Done when:* the image is published by digest, with a rebuild workflow, and
 subsystem-warrior's E1-L runs inside it both locally and in CI.
