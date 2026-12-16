@@ -3,8 +3,9 @@
 = subsystem-warrior — drafts for work beyond this repository
 :toc:
 
-Issue drafts for the owner to open (or discard). Nothing here has been filed:
-filing is outward-facing and owner-only. Each draft says where it belongs,
+Issue drafts for the owner to open (or discard). Filing is outward-facing and
+owner-only. A draft that has been filed says so under its heading, with the
+issue link; the draft text stays as it was filed. Filed so far: U10. Each draft says where it belongs,
 why, and what "done" looks like. They arose while writing and reviewing the
 plan PR (2026-10-27).
 
@@ -176,6 +177,8 @@ Ship the check in the template so every repo gets it. Verify it both ways, per L
 without a review, and releases one that has one.
 
 == U10 — `bofj-kitt`: a toolshed of Guix-pinned toolchain images
+
+*Filed:* https://github.com/hyperpolymath/bofj-kitt/issues/165[hyperpolymath/bofj-kitt#165], 2026-12-15, at the owner's request.
 
 *Where:* `hyperpolymath/bofj-kitt` (owner ruling P11, 2026-11-17).
 subsystem-warrior's E1-L waits for this (ruling P10).

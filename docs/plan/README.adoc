@@ -22,8 +22,8 @@ This directory holds the plan for the WSL backend of subsystem-warrior. It is a
 | One task card per Milestone 0 experiment.
 
 | link:UPSTREAM-DRAFTS.adoc[UPSTREAM-DRAFTS.adoc]
-| Issue drafts for work that belongs in other repositories (U1–U11). None
-  have been filed; filing is the owner's call.
+| Issue drafts for work that belongs in other repositories (U1–U11). Filing
+  is the owner's call. Filed so far: U10, as https://github.com/hyperpolymath/bofj-kitt/issues/165[hyperpolymath/bofj-kitt#165] (2026-12-15).
 |===
 
 == Owner rulings taken for this plan (2026-10-27)
@@ -91,7 +91,7 @@ Each card cites the ruling it depends on.
 | P11 | Where the toolshed lives (2026-11-17)
 | `hyperpolymath/bofj-kitt`, the estate's environment layer. Its
   `environments.kyaml` already has `image` classes and allows `ghcr.io` for
-  estate images. Beyond this repo: drafted as U10, not filed.
+  estate images. Beyond this repo: U10, filed as https://github.com/hyperpolymath/bofj-kitt/issues/165[hyperpolymath/bofj-kitt#165].
 
 | P12 | How E1-L is split into PRs (2026-11-17)
 | A base PR first: toolchain, payload, ext4 determinism, normaliser,
